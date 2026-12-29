@@ -1,0 +1,23 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub-cache/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Android signing material - never commit
+*.jks
+*.keystore
+key.properties
+
+# Local environment files
+.env
+.env.*
+!.env.example
