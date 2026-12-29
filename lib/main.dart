@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -148,6 +150,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final text = value.trim();
     if (text.isEmpty || _sending) return;
 
+    final conversationId = _selectedCharacterId;
+    final character = _selectedCharacter;
+    final memory = _appData.memories[conversationId] ?? '';
+    final conversation = _appData.conversations.putIfAbsent(
+      conversationId,
+      () => <ChatMessage>[],
+    );
     final key = await _repository.readApiKey();
     if (!mounted) return;
     if (key == null || key.trim().isEmpty) {
@@ -156,14 +165,15 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final userMessage = ChatMessage(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      role: 'user',
-      content: text,
-      createdAt: DateTime.now(),
-    );
     setState(() {
-      _currentMessages.add(userMessage);
+      conversation.add(
+        ChatMessage(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          role: 'user',
+          content: text,
+          createdAt: DateTime.now(),
+        ),
+      );
       _sending = true;
     });
     await _persist();
@@ -173,13 +183,13 @@ class _HomeScreenState extends State<HomeScreen> {
         baseUrl: _setting('baseUrl', 'https://api.openai.com/v1'),
         model: _setting('chatModel', 'gpt-4o-mini'),
         apiKey: key,
-        character: _selectedCharacter,
-        memory: _appData.memories[_selectedCharacterId] ?? '',
-        history: List<ChatMessage>.of(_currentMessages),
+        character: character,
+        memory: memory,
+        history: List<ChatMessage>.of(conversation),
       );
       if (!mounted) return;
       setState(() {
-        _currentMessages.add(
+        conversation.add(
           ChatMessage(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             role: 'assistant',
@@ -199,6 +209,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _generateImage(String prompt) async {
     final text = prompt.trim();
     if (text.isEmpty || _sending) return;
+
+    final conversationId = _selectedCharacterId;
+    final conversation = _appData.conversations.putIfAbsent(
+      conversationId,
+      () => <ChatMessage>[],
+    );
     final key = await _repository.readApiKey();
     if (!mounted) return;
     if (key == null || key.trim().isEmpty) {
@@ -209,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() => _sending = true);
     try {
-      final url = await _aiClient.generateImage(
+      final image = await _aiClient.generateImage(
         baseUrl: _setting('baseUrl', 'https://api.openai.com/v1'),
         model: _setting('imageModel', 'gpt-image-1'),
         apiKey: key,
@@ -217,12 +233,12 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _currentMessages.add(
+        conversation.add(
           ChatMessage(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             role: 'image',
             content: text,
-            imageUrl: url,
+            imageUrl: image,
             createdAt: DateTime.now(),
           ),
         );
@@ -846,6 +862,48 @@ class _MessageBubble extends StatelessWidget {
 
   final ChatMessage message;
 
+  Widget _buildImage() {
+    final source = message.imageUrl!;
+    if (source.startsWith('data:image/')) {
+      final separator = source.indexOf(',');
+      if (separator < 0) {
+        return const SizedBox(
+          width: 250,
+          height: 100,
+          child: Center(child: Text('Dữ liệu ảnh không hợp lệ.')),
+        );
+      }
+      try {
+        return Image.memory(
+          base64Decode(source.substring(separator + 1)),
+          width: 280,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stack) => const SizedBox(
+            width: 250,
+            height: 100,
+            child: Center(child: Text('Không giải mã được ảnh.')),
+          ),
+        );
+      } on FormatException {
+        return const SizedBox(
+          width: 250,
+          height: 100,
+          child: Center(child: Text('Dữ liệu ảnh không hợp lệ.')),
+        );
+      }
+    }
+    return Image.network(
+      source,
+      width: 280,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stack) => const SizedBox(
+        width: 250,
+        height: 100,
+        child: Center(child: Text('Không tải được ảnh.')),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == 'user';
@@ -865,16 +923,7 @@ class _MessageBubble extends StatelessWidget {
                 if (isImage) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      message.imageUrl!,
-                      width: 280,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stack) => const SizedBox(
-                        width: 250,
-                        height: 100,
-                        child: Center(child: Text('Không tải được ảnh.')),
-                      ),
-                    ),
+                    child: _buildImage(),
                   ),
                   const SizedBox(height: 8),
                   Text('Prompt: \${message.content}'),

@@ -57,13 +57,17 @@ class AiClient {
       'Hãy trả lời bằng ngôn ngữ người dùng đang sử dụng. Tôn trọng quyền tự quyết của người dùng trong nhập vai.',
     ].join('\n\n');
 
+    final contextHistory = history
+        .where((item) => item.role == 'user' || item.role == 'assistant')
+        .toList();
+    final recentHistory = contextHistory.length > 40
+        ? contextHistory.sublist(contextHistory.length - 40)
+        : contextHistory;
     final messages = <Map<String, String>>[
       {'role': 'system', 'content': systemPrompt},
-      ...history
-          .where((item) => item.role == 'user' || item.role == 'assistant')
-          .toList()
-          .take(40)
-          .map((item) => {'role': item.role, 'content': item.content}),
+      ...recentHistory.map(
+        (item) => {'role': item.role, 'content': item.content},
+      ),
     ];
 
     final response = await _client
@@ -123,7 +127,6 @@ class AiClient {
             'prompt': prompt.trim(),
             'n': 1,
             'size': '1024x1024',
-            'response_format': 'url',
           }),
         )
         .timeout(const Duration(seconds: 120));
@@ -139,17 +142,30 @@ class AiClient {
       throw Exception('Nhà cung cấp không trả về dữ liệu ảnh hợp lệ.');
     }
     final first = (decoded['data'] as List).first;
-    if (first is! Map || first['url'] is! String) {
-      throw Exception(
-        'Nhà cung cấp không trả về URL ảnh. OOC Infinity hiện yêu cầu phản hồi ảnh dạng URL.',
-      );
+    if (first is! Map) {
+      throw Exception('Dữ liệu ảnh trả về không hợp lệ.');
     }
-    final url = first['url'] as String;
-    final uri = Uri.tryParse(url);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+
+    final url = first['url'];
+    if (url is String && url.trim().isNotEmpty) {
+      final uri = Uri.tryParse(url);
+      if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+        return url;
+      }
       throw Exception('Nhà cung cấp trả về URL ảnh không hợp lệ.');
     }
-    return url;
+
+    final base64Image = first['b64_json'];
+    if (base64Image is String && base64Image.isNotEmpty) {
+      try {
+        base64Decode(base64Image);
+      } on FormatException {
+        throw Exception('Nhà cung cấp trả về dữ liệu ảnh base64 không hợp lệ.');
+      }
+      return 'data:image/png;base64,$base64Image';
+    }
+
+    throw Exception('Phản hồi tạo ảnh không có URL hoặc b64_json.');
   }
 
   void close() => _client.close();
