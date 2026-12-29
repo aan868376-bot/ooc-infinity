@@ -26,7 +26,7 @@ class AppData {
 
   factory AppData.initial() => AppData(
         characters: [
-          Character(
+          const Character(
             id: 'storyteller',
             name: 'Người kể chuyện',
             description: 'Một người đồng hành giúp bạn xây dựng thế giới và kể chuyện.',
