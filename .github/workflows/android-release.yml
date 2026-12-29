@@ -1,0 +1,168 @@
+name: Android Signed Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ooc-infinity-signed-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and verify signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --project-name ooc_infinity --org com.aan868376bot .
+
+      - name: Ensure Android internet permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          source = manifest.read_text(encoding='utf-8')
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          if 'android.permission.INTERNET' not in source:
+              source = source.replace('    <application', permission + '    <application', 1)
+          manifest.write_text(source, encoding='utf-8')
+          PY
+
+      - name: Validate signing secrets and restore private keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing repository secret: ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing repository secret: ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing repository secret: ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing repository secret: ANDROID_KEY_PASSWORD"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          keytool -list -keystore android/app/upload-keystore.jks \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          values = {
+              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "storeFile": "upload-keystore.jks",
+          }
+          with Path("android/key.properties").open("w", encoding="utf-8") as stream:
+              for key, value in values.items():
+                  if "\n" in value or "\r" in value:
+                      raise SystemExit(f"Invalid newline in {key}")
+                  stream.write(f"{key}={value}\n")
+          PY
+
+      - name: Configure Gradle to use the private release key
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text(encoding="utf-8")
+          if "import java.util.Properties" not in source:
+              source = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + source
+
+          marker = "android {\n"
+          if marker not in source:
+              raise SystemExit("Cannot locate Android Gradle configuration.")
+          setup = """val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (!keystorePropertiesFile.exists()) {
+              throw GradleException("Release signing properties are missing.")
+          }
+          FileInputStream(keystorePropertiesFile).use { stream ->
+              keystoreProperties.load(stream)
+          }
+
+          """
+          source = source.replace(marker, setup + marker, 1)
+
+          build_types = "    buildTypes {\n"
+          if build_types not in source:
+              raise SystemExit("Cannot locate Android buildTypes block.")
+          signing = """    signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+          """
+          source = source.replace(build_types, signing + build_types, 1)
+
+          debug_line = 'signingConfig = signingConfigs.getByName("debug")'
+          if debug_line not in source:
+              raise SystemExit("Expected Flutter debug signing template was not found; refusing to build with an unknown signing configuration.")
+          source = source.replace(
+              debug_line,
+              'signingConfig = signingConfigs.getByName("release")',
+              1,
+          )
+          if 'signingConfig = signingConfigs.getByName("release")' not in source:
+              raise SystemExit("Private release signing was not configured.")
+          path.write_text(source, encoding="utf-8")
+          PY
+
+      - name: Analyze and test release source
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test --reporter expanded
+
+      - name: Build signed release APK
+        run: flutter build apk --release
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          test -n "$sdk"
+          apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ooc-infinity-signed-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          rm -f android/app/upload-keystore.jks android/key.properties
