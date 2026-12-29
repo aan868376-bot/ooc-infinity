@@ -16,7 +16,7 @@ class AiClient {
   }
 
   Map<String, String> _headers(String apiKey) => {
-        'Authorization': 'Bearer \${apiKey.trim()}',
+        'Authorization': 'Bearer ${apiKey.trim()}',
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       };
@@ -47,13 +47,13 @@ class AiClient {
     required List<ChatMessage> history,
   }) async {
     final systemPrompt = [
-      'Bạn là \${character.name}.',
+      'Bạn là ${character.name}.',
       if (character.description.trim().isNotEmpty)
-        'Mô tả nhân vật: \${character.description.trim()}',
+        'Mô tả nhân vật: ${character.description.trim()}',
       if (character.personality.trim().isNotEmpty)
-        'Tính cách: \${character.personality.trim()}',
+        'Tính cách: ${character.personality.trim()}',
       if (memory.trim().isNotEmpty)
-        'Trí nhớ được người dùng lưu cho câu chuyện này:\n\${memory.trim()}',
+        'Trí nhớ được người dùng lưu cho câu chuyện này:\n${memory.trim()}',
       'Hãy trả lời bằng ngôn ngữ người dùng đang sử dụng. Tôn trọng quyền tự quyết của người dùng trong nhập vai.',
     ].join('\n\n');
 
@@ -84,7 +84,7 @@ class AiClient {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        'Lỗi API HTTP \${response.statusCode}: \${_responseError(response)}',
+        'Lỗi API HTTP ${response.statusCode}: ${_responseError(response)}',
       );
     }
 
@@ -133,7 +133,7 @@ class AiClient {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        'Lỗi tạo ảnh HTTP \${response.statusCode}: \${_responseError(response)}',
+        'Lỗi tạo ảnh HTTP ${response.statusCode}: ${_responseError(response)}',
       );
     }
     final decoded = jsonDecode(response.body);

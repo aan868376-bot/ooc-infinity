@@ -363,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persist();
-    _showMessage('Đã lưu nhân vật \${result.name}.');
+    _showMessage('Đã lưu nhân vật ${result.name}.');
   }
 
   Future<void> _deleteCharacter(Character character) async {
@@ -376,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Xóa nhân vật?'),
         content: Text(
-          'Xóa \${character.name} cùng lịch sử trò chuyện và trí nhớ riêng của nhân vật này?',
+          'Xóa ${character.name} cùng lịch sử trò chuyện và trí nhớ riêng của nhân vật này?',
         ),
         actions: [
           TextButton(
@@ -604,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Xác nhận khôi phục'),
           content: Text(
-            'Bản sao lưu có \${restored.characters.length} nhân vật. Dữ liệu hiện tại sẽ được thay thế. API key hiện có trên thiết bị sẽ được giữ nguyên.',
+            'Bản sao lưu có ${restored.characters.length} nhân vật. Dữ liệu hiện tại sẽ được thay thế. API key hiện có trên thiết bị sẽ được giữ nguyên.',
           ),
           actions: [
             TextButton(
@@ -779,7 +779,7 @@ class _ChatPageState extends State<ChatPage> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text(
-                      'Đang trò chuyện với \${selected.name}',
+                      'Đang trò chuyện với ${selected.name}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -926,7 +926,7 @@ class _MessageBubble extends StatelessWidget {
                     child: _buildImage(),
                   ),
                   const SizedBox(height: 8),
-                  Text('Prompt: \${message.content}'),
+                  Text('Prompt: ${message.content}'),
                 ] else
                   SelectableText(message.content),
                 const SizedBox(height: 4),
