@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ooc-infinity-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Analyze and test
@@ -48,6 +52,17 @@ jobs:
           cache: true
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name ooc_infinity .
+      - name: Ensure Android network permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          source = manifest.read_text(encoding='utf-8')
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          if 'android.permission.INTERNET' not in source:
+              source = source.replace('    <application', permission + '    <application', 1)
+          manifest.write_text(source, encoding='utf-8')
+          PY
       - name: Resolve dependencies
         run: flutter pub get
       - name: Build APK
@@ -58,3 +73,4 @@ jobs:
           name: ooc-infinity-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
