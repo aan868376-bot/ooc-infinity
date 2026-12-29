@@ -41,6 +41,32 @@ Trí nhớ là văn bản người dùng chủ động lưu cho từng nhân v�
 
 Nút Sao lưu tạo JSON và sao chép vào clipboard. Bản sao lưu chứa nhân vật, hội thoại, URL/ảnh dạng dữ liệu và trí nhớ; không chứa API key. Ảnh base64 có thể làm JSON rất lớn. Hãy lưu bản sao lưu ở nơi riêng tư.
 
+
+## APK Release có chữ ký riêng
+
+Workflow `Android Signed Release` chỉ chạy thủ công trong GitHub Actions và không dùng khóa debug mặc định. Trước khi chạy, cần tạo một keystore riêng và thêm bốn repository secrets sau trong **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64`: nội dung keystore đã mã hóa Base64.
+- `ANDROID_KEYSTORE_PASSWORD`: mật khẩu keystore.
+- `ANDROID_KEY_ALIAS`: alias của khóa.
+- `ANDROID_KEY_PASSWORD`: mật khẩu khóa riêng.
+
+Ví dụ tạo keystore trong môi trường có JDK:
+
+```bash
+keytool -genkeypair -v -keystore ooc-infinity-release.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias ooc-infinity
+```
+
+Khi keytool hỏi mật khẩu của khóa `ooc-infinity`, nhấn Enter để dùng cùng mật khẩu keystore nếu muốn. Alias phải là `ooc-infinity`. Sau đó mã hóa keystore để dán vào secret:
+
+```bash
+base64 -w 0 ooc-infinity-release.jks
+```
+
+Không tải tệp `.jks`, `key.properties`, mật khẩu hoặc chuỗi Base64 lên repository. Giữ ít nhất hai bản sao lưu keystore ở nơi riêng tư; mất keystore có thể khiến bạn không thể phát hành bản cập nhật cùng chữ ký cho ứng dụng đã phát hành.
+
+Sau khi tạo đủ bốn secrets, vào **Actions → Android Signed Release → Run workflow**. Workflow sẽ xác thực keystore, cấu hình Gradle dùng khóa riêng, build APK Release và xác minh chữ ký trước khi tải artifact lên. Không chạy workflow này khi chưa tạo đủ secrets.
+
 ## Giới hạn hiện tại
 
 - API endpoint cần tương thích OpenAI Chat Completions và Images Generations.
