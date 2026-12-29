@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'core/backup_codec.dart';
@@ -595,7 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     controller.dispose();
-    if (source == null || source.trim().isEmpty) return;
+    if (!mounted || source == null || source.trim().isEmpty) return;
 
     try {
       final restored = BackupCodec.decode(source);
@@ -1104,7 +1104,7 @@ class _MemoryPageState extends State<MemoryPage> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-          value: selected.id,
+          initialValue: selected.id,
           decoration: const InputDecoration(labelText: 'Nhân vật / câu chuyện'),
           items: widget.characters
               .map(
