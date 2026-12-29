@@ -1298,7 +1298,7 @@ class SettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'OOC Infinity • phiên bản nền tảng 0.2.0',
+          'OOC Infinity • phiên bản nền tảng 0.2.1',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white54),
         ),
