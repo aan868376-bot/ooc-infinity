@@ -25,7 +25,7 @@ class AppData {
   Map<String, String> settings;
 
   factory AppData.initial() => AppData(
-        characters: const [
+        characters: [
           Character(
             id: 'storyteller',
             name: 'Người kể chuyện',
@@ -33,7 +33,7 @@ class AppData {
             personality: 'Sáng tạo, tinh tế, tôn trọng lựa chọn của người dùng.',
           ),
         ],
-        settings: const {
+        settings: {
           'baseUrl': 'https://api.openai.com/v1',
           'chatModel': 'gpt-4o-mini',
           'imageModel': 'gpt-image-1',
