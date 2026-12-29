@@ -31,6 +31,15 @@ void main() {
     test('08 rejects FTP URL', () {
       expect(InputValidation.isValidHttpUrl('ftp://example.com'), isFalse);
     });
+    test('08a rejects plain HTTP remote endpoint', () {
+      expect(InputValidation.isValidHttpUrl('http://example.com/v1'), isFalse);
+    });
+    test('08b rejects URL with embedded credentials', () {
+      expect(
+        InputValidation.isValidHttpUrl('https://user:pass@example.com/v1'),
+        isFalse,
+      );
+    });
     test('09 rejects URL without host', () {
       expect(InputValidation.isValidHttpUrl('https:///path'), isFalse);
     });

@@ -7,10 +7,16 @@ class InputValidation {
 
   static bool isValidHttpUrl(String value) {
     final uri = Uri.tryParse(value.trim());
-    return uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty &&
-        !uri.host.contains(' ');
+    if (uri == null || uri.host.isEmpty || uri.host.contains(' ')) {
+      return false;
+    }
+    if (uri.userInfo.isNotEmpty) return false;
+    if (uri.scheme == 'https') return true;
+    final host = uri.host.toLowerCase();
+    final isLoopback = host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1';
+    return uri.scheme == 'http' && isLoopback;
   }
 
   static bool isSafeFileName(String value) {
