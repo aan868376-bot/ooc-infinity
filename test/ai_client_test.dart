@@ -12,7 +12,10 @@ void main() {
     test('sends chat completion with character memory and bearer key', () async {
       final client = MockClient((request) async {
         expect(request.url.path, '/v1/chat/completions');
-        expect(request.headers['authorization'], 'Bearer test-api-key');
+        final authorization = request.headers.entries
+            .firstWhere((entry) => entry.key.toLowerCase() == 'authorization')
+            .value;
+        expect(authorization, 'Bearer test-api-key');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['model'], 'test-chat-model');
         final messages = body['messages'] as List<dynamic>;
