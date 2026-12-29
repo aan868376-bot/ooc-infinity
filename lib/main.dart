@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 
 import 'core/backup_codec.dart';
 import 'core/input_validation.dart';
@@ -556,55 +556,60 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportBackup() async {
     try {
       final backup = BackupCodec.encode(_appData);
-      await Clipboard.setData(ClipboardData(text: backup));
-      _showMessage(
-        'Đã sao chép bản sao lưu JSON. API key không nằm trong bản sao lưu.',
+      final timestamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .split('.')
+          .first;
+      final output = await FilePicker.saveFile(
+        dialogTitle: 'Lưu bản sao lưu OOC Infinity',
+        fileName: 'ooc-infinity-$timestamp.json',
+        bytes: utf8.encode(backup),
       );
+      if (!mounted) return;
+      if (output == null) {
+        _showMessage('Đã hủy lưu bản sao lưu.');
+      } else {
+        _showMessage(
+          'Đã lưu bản sao lưu JSON. API key không được xuất ra tệp.',
+        );
+      }
     } catch (error) {
-      _showMessage('Không thể tạo bản sao lưu: $error');
+      _showMessage('Không thể lưu bản sao lưu: $error');
     }
   }
 
   Future<void> _importBackup() async {
-    final controller = TextEditingController();
-    final source = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Khôi phục bản sao lưu'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: TextField(
-            controller: controller,
-            minLines: 5,
-            maxLines: 10,
-            decoration: const InputDecoration(
-              hintText: 'Dán nội dung JSON của bản sao lưu vào đây...',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Kiểm tra và khôi phục'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (!mounted || source == null || source.trim().isEmpty) return;
-
     try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (!mounted || file == null) return;
+
+      const maxBackupBytes = 50 * 1024 * 1024;
+      final length = await file.length();
+      if (!mounted) return;
+      if (length != null && length > maxBackupBytes) {
+        _showMessage('Tệp sao lưu vượt quá giới hạn 50 MB.');
+        return;
+      }
+
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > maxBackupBytes) {
+        _showMessage('Tệp sao lưu vượt quá giới hạn 50 MB.');
+        return;
+      }
+      final source = utf8.decode(bytes);
       final restored = BackupCodec.decode(source);
+
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Xác nhận khôi phục'),
           content: Text(
-            'Bản sao lưu có ${restored.characters.length} nhân vật. Dữ liệu hiện tại sẽ được thay thế. API key hiện có trên thiết bị sẽ được giữ nguyên.',
+            'Tệp "${file.name}" có ${restored.characters.length} nhân vật. Dữ liệu hiện tại sẽ được thay thế. API key trên thiết bị sẽ được giữ nguyên.',
           ),
           actions: [
             TextButton(
@@ -618,15 +623,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       );
-      if (confirmed != true) return;
+      if (!mounted || confirmed != true) return;
+
       setState(() {
         _data = restored;
         _selectedCharacterId = restored.characters.first.id;
       });
       await _persist();
-      _showMessage('Đã khôi phục dữ liệu ứng dụng.');
+      _showMessage('Đã khôi phục dữ liệu từ tệp JSON.');
+    } on FormatException catch (error) {
+      _showMessage('Tệp JSON không hợp lệ: $error');
     } catch (error) {
-      _showMessage('Bản sao lưu không hợp lệ: $error');
+      _showMessage('Không thể đọc hoặc khôi phục bản sao lưu: $error');
     }
   }
 
@@ -1235,7 +1243,7 @@ class SettingsPage extends StatelessWidget {
                 leading: Icon(Icons.backup_outlined),
                 title: Text('Sao lưu và khôi phục'),
                 subtitle: Text(
-                  'Sao chép dữ liệu ứng dụng thành JSON hoặc dán JSON để khôi phục.',
+                  'Lưu bản sao lưu JSON vào thiết bị/Drive hoặc chọn tệp JSON để khôi phục.',
                 ),
               ),
               Padding(
