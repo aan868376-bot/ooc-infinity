@@ -51,7 +51,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android platform project
-        run: flutter create --platforms=android --project-name ooc_infinity .
+        run: flutter create --platforms=android --project-name ooc_infinity --org com.aan868376bot .
       - name: Ensure Android network permission
         run: |
           python3 - <<'PY'
