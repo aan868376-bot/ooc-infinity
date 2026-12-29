@@ -4,7 +4,7 @@
 
 ## Trạng thái hiện tại
 
-Phiên bản nền tảng: 0.2.0.
+Phiên bản nền tảng: 0.2.1.
 
 - Giao diện tối với các mục Trò chuyện, Nhân vật, Trí nhớ và Cài đặt.
 - Tạo, sửa và xóa nhân vật.
@@ -39,7 +39,7 @@ Trí nhớ là văn bản người dùng chủ động lưu cho từng nhân v�
 
 ## Sao lưu
 
-Nút Sao lưu tạo JSON và sao chép vào clipboard. Bản sao lưu chứa nhân vật, hội thoại, URL/ảnh dạng dữ liệu và trí nhớ; không chứa API key. Ảnh base64 có thể làm JSON rất lớn. Hãy lưu bản sao lưu ở nơi riêng tư.
+Nút Sao lưu mở trình chọn vị trí lưu tệp JSON; Khôi phục mở trình chọn tệp để nhập lại bản sao lưu. Tệp sao lưu chứa nhân vật, hội thoại, ảnh, cài đặt và trí nhớ; không chứa API key. Tệp nhập có giới hạn 50 MB. Hãy lưu bản sao lưu ở nơi riêng tư.
 
 
 ## APK Release có chữ ký riêng
