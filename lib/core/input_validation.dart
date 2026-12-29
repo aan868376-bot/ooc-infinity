@@ -17,7 +17,7 @@ class InputValidation {
     final name = value.trim();
     if (name.isEmpty || name == '.' || name == '..') return false;
     return !name.contains('/') &&
-        !name.contains(r'\\') &&
+        !name.contains(String.fromCharCode(92)) &&
         !name.contains('..') &&
         !name.contains('\u0000');
   }

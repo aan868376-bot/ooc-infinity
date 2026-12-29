@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ooc_infinity/core/backup_codec.dart';
 import 'package:ooc_infinity/core/input_validation.dart';
+import 'package:ooc_infinity/models/app_data.dart';
 import 'package:ooc_infinity/models/character.dart';
+import 'package:ooc_infinity/models/chat_message.dart';
 
 void main() {
   group('InputValidation', () {
@@ -97,6 +100,94 @@ void main() {
         avatarPath: 'avatars/aki.png',
       );
       expect(Character.fromJson(original.toJson()).toJson(), original.toJson());
+    });
+  });
+
+  group('ChatMessage model', () {
+    test('serializes and restores a text message', () {
+      final original = ChatMessage(
+        id: 'm1',
+        role: 'user',
+        content: 'Xin chào',
+        createdAt: DateTime.utc(2026, 1, 2),
+      );
+      expect(
+        ChatMessage.fromJson(original.toJson()).toJson(),
+        original.toJson(),
+      );
+    });
+
+    test('preserves image URL messages', () {
+      final original = ChatMessage(
+        id: 'm2',
+        role: 'image',
+        content: 'A moonlit city',
+        imageUrl: 'https://example.com/image.png',
+        createdAt: DateTime.utc(2026, 1, 2),
+      );
+      expect(
+        ChatMessage.fromJson(original.toJson()).imageUrl,
+        'https://example.com/image.png',
+      );
+    });
+  });
+
+  group('AppData and backup', () {
+    test('serializes conversations, memories and settings', () {
+      final data = AppData.initial()
+        ..conversations['storyteller'] = [
+          ChatMessage(
+            id: 'm1',
+            role: 'user',
+            content: 'Bắt đầu câu chuyện',
+            createdAt: DateTime.utc(2026, 1, 2),
+          ),
+        ]
+        ..memories['storyteller'] = 'Nhân vật đã gặp nhau ở thư viện.'
+        ..settings['chatModel'] = 'example-chat-model';
+
+      final restored = AppData.fromJson(data.toJson());
+      expect(restored.characters.single.name, 'Người kể chuyện');
+      expect(restored.conversations['storyteller']!.single.content,
+          'Bắt đầu câu chuyện');
+      expect(restored.memories['storyteller'],
+          'Nhân vật đã gặp nhau ở thư viện.');
+      expect(restored.settings['chatModel'], 'example-chat-model');
+    });
+
+    test('backup round trip preserves app data', () {
+      final data = AppData.initial()
+        ..memories['storyteller'] = 'Một ký ức quan trọng.';
+      final encoded = BackupCodec.encode(
+        data,
+        exportedAt: DateTime.utc(2026, 1, 2),
+      );
+      final restored = BackupCodec.decode(encoded);
+      expect(restored.toJson(), data.toJson());
+    });
+
+    test('backup does not include API credentials', () {
+      final encoded = BackupCodec.encode(AppData.initial());
+      expect(encoded.contains('apiKey'), isFalse);
+      expect(encoded.contains('ai_api_key'), isFalse);
+    });
+
+    test('rejects unsupported backup version', () {
+      expect(
+        () => BackupCodec.decode(
+          '{"format":"ooc-infinity-backup","schemaVersion":99,"data":{}}',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects backup with no characters', () {
+      expect(
+        () => BackupCodec.decode(
+          '{"format":"ooc-infinity-backup","schemaVersion":1,"data":{"characters":[]}}',
+        ),
+        throwsFormatException,
+      );
     });
   });
 }
