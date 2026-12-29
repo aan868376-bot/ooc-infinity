@@ -10,7 +10,7 @@ class AppRepository {
     SharedPreferences? preferences,
     FlutterSecureStorage? secureStorage,
   })  : _preferences = preferences,
-        _secureStorage = secureStorage ?? const FlutterSecureStorage();
+        _secureStorage = secureStorage ?? FlutterSecureStorage();
 
   static const _dataKey = 'ooc_infinity.data';
   static const _apiKeyName = 'ooc_infinity.ai_api_key';
